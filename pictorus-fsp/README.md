@@ -13,7 +13,6 @@ c/shim/                  a stand-in for the configurator-generated cfg header,
 build.rs                 bindgen over the seam header only
 bindings/seam.rs         committed snapshot; tests/snapshot.rs guards it
 src/error.rs             FspError, a newtype over fsp_err_t
-src/diag.rs              warn_once! — one report per call site, ever
 src/app.rs               seam bindings and pictorus_rt_bind
 src/peripherals.rs       Peripherals: the table, by model I/O index
 src/gpio_protocol.rs     FspPin, Ioport, FspInputPin, FspOutputPin
