@@ -98,8 +98,10 @@ typedef struct st_rm_pictorus_bindings
      * interface headers that a project only contains when its stack selects
      * the matching component. This header is reached from hal_data.h, so
      * naming one of those types here would break every project whose model
-     * does not use that peripheral. The generated hal_data.c casts on the way
-     * in and the Rust side casts back in `Peripherals`.
+     * does not use that peripheral. The generated hal_data.c declares its
+     * arrays with the real FSP types, so its own compile checks every entry,
+     * and casts only where they enter this table. The Rust side casts back in
+     * `Peripherals`.
      *
      * The fields are present in every project, opaque or not, so that the
      * struct has one layout. Compiling them out per model would put the
@@ -111,8 +113,8 @@ typedef struct st_rm_pictorus_bindings
      * p_adc_channels[i] is the channel within that unit. Several inputs
      * commonly share one unit, in which case its pointer repeats.
      *
-     * Channels are adc_channel_t values, written by hal_data.c using the
-     * device's own ADC_CHANNEL_n names and carried as int8_t because
+     * Channels are an adc_channel_t array in hal_data.c, written using the
+     * device's own ADC_CHANNEL_n names and cast to int8_t const * here because
      * adc_channel_t needs r_adc_api.h. The numbering is device-specific --
      * ADC_CHANNEL_TEMPERATURE is -3 on most parts and 0x61 on RA6T2 -- and is
      * passed through to adc_api_t::read unexamined. On every Cortex-M33 and
