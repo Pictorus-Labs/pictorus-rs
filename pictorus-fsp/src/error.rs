@@ -73,6 +73,10 @@ impl FspError {
     /// The application asked for a peripheral index the generated table does
     /// not have
     pub const NO_SUCH_BLOCK: Self = Self(fsp_err_t::FSP_ERR_NOT_FOUND);
+
+    /// The model's ADC inputs span more distinct units than
+    /// [`crate::adc_protocol::MAX_ADC_UNITS`].
+    pub const TOO_MANY_UNITS: Self = Self(fsp_err_t::FSP_ERR_OVERFLOW);
 }
 
 /// Turn an `fsp_err_t` returned across FFI into a `Result`.

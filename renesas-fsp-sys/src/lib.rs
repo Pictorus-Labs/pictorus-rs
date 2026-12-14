@@ -1,8 +1,8 @@
 //! Raw FFI declarations for the Renesas Flexible Software Package (FSP),
-//! covering IOPORT (GPIO) and timer (PWM) from FSP 6.6.0.
+//! covering IOPORT (GPIO), timer (PWM) and ADC from FSP 6.6.0.
 //!
-//! Only FSP's *interface* layer is bound -- `r_ioport_api.h` and
-//! `r_timer_api.h`, which describe what a peripheral does rather than which
+//! Only FSP's *interface* layer is bound -- `r_ioport_api.h`, `r_timer_api.h`
+//! and `r_adc_api.h`, which describe what a peripheral does rather than which
 //! registers it does it with. The *instance* layer (`r_ioport.h`, `r_gpt.h`)
 //! names device registers that do not exist until a user configures an e2
 //! studio project, so it cannot be bound here.
@@ -57,6 +57,17 @@ mod tests {
         assert_eq!(size_of::<IRQn_Type>(), 1);
     }
 
+    /// `adc_channel_t` is passed by value to `adc_api_t::read`, and
+    /// `pictorus-fsp` carries it across its own seam as an `int8_t`. One signed
+    /// byte holds every channel number on the parts this crate targets,
+    /// including the device-specific renumberings in RA6T2's and RA8's
+    /// `r_adc_device_types.h`, whose largest is 0x76.
+    #[test]
+    fn adc_channel_is_one_signed_byte() {
+        assert_eq!(size_of::<adc_channel_t>(), 1);
+        assert_eq!(adc_channel_t::ADC_CHANNEL_TEMPERATURE.0, -3);
+    }
+
     /// `fsp_err_t` must be a transparent newtype over an integer, never a Rust
     /// enum: FSP can return a discriminant these vendored headers have never
     /// heard of, and materialising one as a Rust enum is undefined behaviour.
@@ -90,7 +101,7 @@ mod tests {
         );
     }
 
-    /// The vtable slots the `pictorus-fsp` GPIO and PWM implementations are
+    /// The vtable slots the `pictorus-fsp` GPIO, PWM and ADC implementations are
     /// built on. Present and non-null is not checkable here -- these are
     /// function-pointer *fields* -- but a pack upgrade that renames or removes
     /// one should fail here rather than in a downstream crate.
@@ -103,5 +114,18 @@ mod tests {
         let _ = (timer.periodSet, timer.dutyCycleSet, timer.infoGet);
 
         assert_eq!(timer_mode_t::TIMER_MODE_PWM.0, 2);
+
+        let adc: adc_api_t = unsafe { core::mem::zeroed() };
+        let _ = (
+            adc.open,
+            adc.scanCfg,
+            adc.scanStart,
+            adc.scanStatusGet,
+            adc.read,
+            adc.close,
+        );
+
+        assert_eq!(adc_mode_t::ADC_MODE_SINGLE_SCAN.0, 0);
+        assert_eq!(adc_state_t::ADC_STATE_IDLE.0, 0);
     }
 }

@@ -18,6 +18,7 @@ src/app.rs               seam bindings and pictorus_rt_bind
 src/peripherals.rs       Peripherals: the table, by model I/O index
 src/gpio_protocol.rs     FspPin, Ioport, FspInputPin, FspOutputPin
 src/pwm_protocol.rs      FspPwm
+src/adc_protocol.rs      FspAdcUnit, FspAdcChannel
 examples/fsp_module.rs   staticlib — the only linkable build shape
 ```
 
@@ -54,9 +55,10 @@ model.
 `Peripherals` hands out wrappers by the block's position in model I/O order:
 
 ```rust,ignore
-let p = Peripherals::take()?;
+let mut p = Peripherals::take()?;
 let led = p.gpio_output(0)?;   // first GPIO block in the model
 let motor = p.pwm(0)?;         // first PWM block
+let pot = p.adc(0)?;           // first ADC block
 ```
 
 ## ABI
@@ -78,12 +80,13 @@ Only a host build may update it, for the same reason as in `renesas-fsp-sys`:
 bindgen emits layout assertions for Arm targets but not for the host, and the
 assertion-free form is canonical.
 
-`rm_pictorus_bindings_t` currently carries GPIO and PWM only. Peripherals added
-later arrive as `void const *` — `adc_instance_t` and friends come from headers
-a project only contains when its stack selects the matching component, and this
-header is reached from `hal_data.h`, so naming one would break every project
-whose model does not use that peripheral. Append rather than insert, and refresh
-the snapshot in the same commit.
+`rm_pictorus_bindings_t` carries GPIO, PWM and ADC. GPIO and PWM are typed,
+because the module requires IOPORT and a timer unconditionally. ADC, and every
+peripheral added after it, arrives as `void const *` — `adc_instance_t` and
+friends come from headers a project only contains when its stack selects the
+matching component, and this header is reached from `hal_data.h`, so naming one
+would break every project whose model does not use that peripheral. Append
+rather than insert, and refresh the snapshot in the same commit.
 
 ## Building, and what a build proves
 
@@ -118,6 +121,23 @@ direction and pull come from the Pins tab via `pin_data.c`. A pin the user
 forgot to set to Output yields a wrapper that reports success and drives
 nothing, with no diagnostic available. Reminding the user belongs in the
 module's Developer Assistance text.
+
+**ADC channels are device-specific numbers.** `p_adc_channels` holds whatever
+`adc_channel_t` value `hal_data.c` wrote, using the device's own `ADC_CHANNEL_n`
+names, and Rust passes it to `adc_api_t::read` unexamined. The temperature
+sensor is -3 on most parts and 0x61 on RA6T2, so the constants in
+`renesas-fsp-sys` are not a substitute.
+
+**Single Scan units are re-armed once per tick.** In Single Scan mode with a
+software trigger, the configurator's default, one `scanStart` produces one
+conversion. Each `FspAdcChannel::flush` restarts its unit's scan if it has
+finished, so the model reads a scan started at the end of the previous tick.
+The first tick reads before any scan has been re-armed and may see zero.
+`src/adc_protocol.rs` covers the hardware-trigger case.
+
+**`r_adc_b` units are never calibrated.** `r_adc_b` (RA6T2, RA8) refuses
+`scanStart` until `calibrate` has completed, so on those parts `Peripherals::adc`
+fails with `FSP_ERR_INVALID_STATE`.
 
 **The time base must have an interrupt priority set** in the configurator. A
 blank priority allocates no vector, so the callback never fires,

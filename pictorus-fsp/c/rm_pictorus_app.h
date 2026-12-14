@@ -91,8 +91,38 @@ typedef struct st_rm_pictorus_bindings
     uint8_t                          pwm_count;
 
     /*
-     * Peripherals beyond GPIO and PWM are not represented yet.
+     * Peripherals below this point are optional, and reach the table as
+     * `void const *`.
      *
+     * Their instance types -- adc_instance_t and the rest -- come from
+     * interface headers that a project only contains when its stack selects
+     * the matching component. This header is reached from hal_data.h, so
+     * naming one of those types here would break every project whose model
+     * does not use that peripheral. The generated hal_data.c casts on the way
+     * in and the Rust side casts back in `Peripherals`.
+     *
+     * The fields are present in every project, opaque or not, so that the
+     * struct has one layout. Compiling them out per model would put the
+     * prebuilt library and the freshly compiled shim on different ABIs.
+     */
+
+    /* ADC inputs, one per ADC block, as parallel arrays: pp_adc[i] is the
+     * adc_instance_t const * the model's i'th analog input reads, and
+     * p_adc_channels[i] is the channel within that unit. Several inputs
+     * commonly share one unit, in which case its pointer repeats.
+     *
+     * Channels are adc_channel_t values, written by hal_data.c using the
+     * device's own ADC_CHANNEL_n names and carried as int8_t because
+     * adc_channel_t needs r_adc_api.h. The numbering is device-specific --
+     * ADC_CHANNEL_TEMPERATURE is -3 on most parts and 0x61 on RA6T2 -- and is
+     * passed through to adc_api_t::read unexamined. On every Cortex-M33 and
+     * Cortex-M85 part adc_channel_t is one byte under -fshort-enums and fits
+     * int8_t. */
+    void const * const * pp_adc;
+    int8_t const *       p_adc_channels;
+    uint8_t              adc_count;
+
+    /*
      * Adding a field is an ABI change, and a silent one -- see the "What must
      * stay true" note above. Append rather than insert, and refresh
      * bindings/seam.rs in the same commit so the diff is visible.

@@ -326,12 +326,268 @@ impl e_bsp_delay_units {
 #[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
 pub struct e_bsp_delay_units(pub core::ffi::c_uint);
 pub use self::e_bsp_delay_units as bsp_delay_units_t;
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct st_adc_info {
+    _unused: [u8; 0],
+}
+pub type adc_info_t = st_adc_info;
 unsafe extern "C" {
     pub fn R_BSP_SoftwareDelay(delay: u32, units: bsp_delay_units_t);
 }
 unsafe extern "C" {
     pub fn R_FSP_VersionGet(p_version: *mut fsp_pack_version_t) -> fsp_err_t;
 }
+impl e_adc_mode {
+    pub const ADC_MODE_SINGLE_SCAN: e_adc_mode = e_adc_mode(0);
+    pub const ADC_MODE_GROUP_SCAN: e_adc_mode = e_adc_mode(1);
+    pub const ADC_MODE_CONTINUOUS_SCAN: e_adc_mode = e_adc_mode(2);
+}
+#[repr(transparent)]
+#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+pub struct e_adc_mode(pub core::ffi::c_uchar);
+pub use self::e_adc_mode as adc_mode_t;
+impl e_adc_resolution {
+    pub const ADC_RESOLUTION_12_BIT: e_adc_resolution = e_adc_resolution(0);
+    pub const ADC_RESOLUTION_10_BIT: e_adc_resolution = e_adc_resolution(1);
+    pub const ADC_RESOLUTION_8_BIT: e_adc_resolution = e_adc_resolution(2);
+    pub const ADC_RESOLUTION_14_BIT: e_adc_resolution = e_adc_resolution(3);
+    pub const ADC_RESOLUTION_16_BIT: e_adc_resolution = e_adc_resolution(4);
+    pub const ADC_RESOLUTION_24_BIT: e_adc_resolution = e_adc_resolution(5);
+}
+#[repr(transparent)]
+#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+pub struct e_adc_resolution(pub core::ffi::c_uchar);
+pub use self::e_adc_resolution as adc_resolution_t;
+impl e_adc_alignment {
+    pub const ADC_ALIGNMENT_RIGHT: e_adc_alignment = e_adc_alignment(0);
+    pub const ADC_ALIGNMENT_LEFT: e_adc_alignment = e_adc_alignment(1);
+}
+#[repr(transparent)]
+#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+pub struct e_adc_alignment(pub core::ffi::c_uchar);
+pub use self::e_adc_alignment as adc_alignment_t;
+impl e_adc_trigger {
+    pub const ADC_TRIGGER_SOFTWARE: e_adc_trigger = e_adc_trigger(0);
+    pub const ADC_TRIGGER_SYNC_ELC: e_adc_trigger = e_adc_trigger(2);
+    pub const ADC_TRIGGER_ASYNC_EXTERNAL: e_adc_trigger = e_adc_trigger(3);
+}
+#[repr(transparent)]
+#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+pub struct e_adc_trigger(pub core::ffi::c_uchar);
+pub use self::e_adc_trigger as adc_trigger_t;
+impl e_adc_event {
+    pub const ADC_EVENT_SCAN_COMPLETE: e_adc_event = e_adc_event(0);
+    pub const ADC_EVENT_SCAN_COMPLETE_GROUP_B: e_adc_event = e_adc_event(1);
+    pub const ADC_EVENT_SCAN_COMPLETE_GROUP_C: e_adc_event = e_adc_event(2);
+    pub const ADC_EVENT_CALIBRATION_COMPLETE: e_adc_event = e_adc_event(3);
+    pub const ADC_EVENT_CONVERSION_COMPLETE: e_adc_event = e_adc_event(4);
+    pub const ADC_EVENT_CALIBRATION_REQUEST: e_adc_event = e_adc_event(5);
+    pub const ADC_EVENT_CONVERSION_ERROR: e_adc_event = e_adc_event(6);
+    pub const ADC_EVENT_OVERFLOW: e_adc_event = e_adc_event(7);
+    pub const ADC_EVENT_LIMIT_CLIP: e_adc_event = e_adc_event(8);
+    pub const ADC_EVENT_FIFO_READ_REQUEST: e_adc_event = e_adc_event(9);
+    pub const ADC_EVENT_FIFO_OVERFLOW: e_adc_event = e_adc_event(10);
+    pub const ADC_EVENT_WINDOW_COMPARE_A: e_adc_event = e_adc_event(11);
+    pub const ADC_EVENT_WINDOW_COMPARE_B: e_adc_event = e_adc_event(12);
+    pub const ADC_EVENT_ZERO_CROSS_DETECTION: e_adc_event = e_adc_event(13);
+    pub const ADC_EVENT_CAPTURE_A: e_adc_event = e_adc_event(14);
+    pub const ADC_EVENT_CAPTURE_B: e_adc_event = e_adc_event(15);
+}
+#[repr(transparent)]
+#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+pub struct e_adc_event(pub core::ffi::c_uchar);
+pub use self::e_adc_event as adc_event_t;
+impl e_adc_channel {
+    pub const ADC_CHANNEL_0: e_adc_channel = e_adc_channel(0);
+    pub const ADC_CHANNEL_1: e_adc_channel = e_adc_channel(1);
+    pub const ADC_CHANNEL_2: e_adc_channel = e_adc_channel(2);
+    pub const ADC_CHANNEL_3: e_adc_channel = e_adc_channel(3);
+    pub const ADC_CHANNEL_4: e_adc_channel = e_adc_channel(4);
+    pub const ADC_CHANNEL_5: e_adc_channel = e_adc_channel(5);
+    pub const ADC_CHANNEL_6: e_adc_channel = e_adc_channel(6);
+    pub const ADC_CHANNEL_7: e_adc_channel = e_adc_channel(7);
+    pub const ADC_CHANNEL_8: e_adc_channel = e_adc_channel(8);
+    pub const ADC_CHANNEL_9: e_adc_channel = e_adc_channel(9);
+    pub const ADC_CHANNEL_10: e_adc_channel = e_adc_channel(10);
+    pub const ADC_CHANNEL_11: e_adc_channel = e_adc_channel(11);
+    pub const ADC_CHANNEL_12: e_adc_channel = e_adc_channel(12);
+    pub const ADC_CHANNEL_13: e_adc_channel = e_adc_channel(13);
+    pub const ADC_CHANNEL_14: e_adc_channel = e_adc_channel(14);
+    pub const ADC_CHANNEL_15: e_adc_channel = e_adc_channel(15);
+    pub const ADC_CHANNEL_16: e_adc_channel = e_adc_channel(16);
+    pub const ADC_CHANNEL_17: e_adc_channel = e_adc_channel(17);
+    pub const ADC_CHANNEL_18: e_adc_channel = e_adc_channel(18);
+    pub const ADC_CHANNEL_19: e_adc_channel = e_adc_channel(19);
+    pub const ADC_CHANNEL_20: e_adc_channel = e_adc_channel(20);
+    pub const ADC_CHANNEL_21: e_adc_channel = e_adc_channel(21);
+    pub const ADC_CHANNEL_22: e_adc_channel = e_adc_channel(22);
+    pub const ADC_CHANNEL_23: e_adc_channel = e_adc_channel(23);
+    pub const ADC_CHANNEL_24: e_adc_channel = e_adc_channel(24);
+    pub const ADC_CHANNEL_25: e_adc_channel = e_adc_channel(25);
+    pub const ADC_CHANNEL_26: e_adc_channel = e_adc_channel(26);
+    pub const ADC_CHANNEL_27: e_adc_channel = e_adc_channel(27);
+    pub const ADC_CHANNEL_28: e_adc_channel = e_adc_channel(28);
+    pub const ADC_CHANNEL_DUPLEX_A: e_adc_channel = e_adc_channel(50);
+    pub const ADC_CHANNEL_DUPLEX_B: e_adc_channel = e_adc_channel(51);
+    pub const ADC_CHANNEL_DUPLEX: e_adc_channel = e_adc_channel(-4);
+    pub const ADC_CHANNEL_TEMPERATURE: e_adc_channel = e_adc_channel(-3);
+    pub const ADC_CHANNEL_VOLT: e_adc_channel = e_adc_channel(-2);
+}
+#[repr(transparent)]
+#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+pub struct e_adc_channel(pub core::ffi::c_schar);
+pub use self::e_adc_channel as adc_channel_t;
+impl e_adc_group_id {
+    pub const ADC_GROUP_ID_0: e_adc_group_id = e_adc_group_id(0);
+    pub const ADC_GROUP_ID_1: e_adc_group_id = e_adc_group_id(1);
+    pub const ADC_GROUP_ID_2: e_adc_group_id = e_adc_group_id(2);
+    pub const ADC_GROUP_ID_3: e_adc_group_id = e_adc_group_id(3);
+    pub const ADC_GROUP_ID_4: e_adc_group_id = e_adc_group_id(4);
+    pub const ADC_GROUP_ID_5: e_adc_group_id = e_adc_group_id(5);
+    pub const ADC_GROUP_ID_6: e_adc_group_id = e_adc_group_id(6);
+    pub const ADC_GROUP_ID_7: e_adc_group_id = e_adc_group_id(7);
+    pub const ADC_GROUP_ID_8: e_adc_group_id = e_adc_group_id(8);
+}
+#[repr(transparent)]
+#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+pub struct e_adc_group_id(pub core::ffi::c_uchar);
+pub use self::e_adc_group_id as adc_group_id_t;
+impl e_adc_group_mask {
+    pub const ADC_GROUP_MASK_NONE: e_adc_group_mask = e_adc_group_mask(0);
+    pub const ADC_GROUP_MASK_0: e_adc_group_mask = e_adc_group_mask(1);
+    pub const ADC_GROUP_MASK_1: e_adc_group_mask = e_adc_group_mask(2);
+    pub const ADC_GROUP_MASK_2: e_adc_group_mask = e_adc_group_mask(4);
+    pub const ADC_GROUP_MASK_3: e_adc_group_mask = e_adc_group_mask(8);
+    pub const ADC_GROUP_MASK_4: e_adc_group_mask = e_adc_group_mask(16);
+    pub const ADC_GROUP_MASK_5: e_adc_group_mask = e_adc_group_mask(32);
+    pub const ADC_GROUP_MASK_6: e_adc_group_mask = e_adc_group_mask(64);
+    pub const ADC_GROUP_MASK_7: e_adc_group_mask = e_adc_group_mask(128);
+    pub const ADC_GROUP_MASK_8: e_adc_group_mask = e_adc_group_mask(256);
+    pub const ADC_GROUP_MASK_ALL: e_adc_group_mask = e_adc_group_mask(511);
+}
+#[repr(transparent)]
+#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+pub struct e_adc_group_mask(pub core::ffi::c_ushort);
+pub use self::e_adc_group_mask as adc_group_mask_t;
+impl e_adc_state {
+    pub const ADC_STATE_IDLE: e_adc_state = e_adc_state(0);
+    pub const ADC_STATE_SCAN_IN_PROGRESS: e_adc_state = e_adc_state(1);
+    pub const ADC_STATE_CALIBRATION_IN_PROGRESS: e_adc_state = e_adc_state(2);
+}
+#[repr(transparent)]
+#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+pub struct e_adc_state(pub core::ffi::c_uchar);
+pub use self::e_adc_state as adc_state_t;
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct st_adc_status {
+    pub state: adc_state_t,
+}
+pub type adc_status_t = st_adc_status;
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct st_adc_callback_args {
+    pub unit: u16,
+    pub event: adc_event_t,
+    pub p_context: *mut core::ffi::c_void,
+    pub channel: adc_channel_t,
+    pub channel_mask: u64,
+    pub group_mask: adc_group_mask_t,
+}
+pub type adc_callback_args_t = st_adc_callback_args;
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct st_adc_cfg {
+    pub unit: u16,
+    pub mode: adc_mode_t,
+    pub resolution: adc_resolution_t,
+    pub alignment: adc_alignment_t,
+    pub trigger: adc_trigger_t,
+    pub scan_end_irq: IRQn_Type,
+    pub scan_end_b_irq: IRQn_Type,
+    pub scan_end_c_irq: IRQn_Type,
+    pub scan_end_ipl: u8,
+    pub scan_end_b_ipl: u8,
+    pub scan_end_c_ipl: u8,
+    pub p_callback: ::core::option::Option<unsafe extern "C" fn(p_args: *mut adc_callback_args_t)>,
+    pub p_context: *mut core::ffi::c_void,
+    pub p_extend: *const core::ffi::c_void,
+}
+pub type adc_cfg_t = st_adc_cfg;
+pub type adc_ctrl_t = core::ffi::c_void;
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct st_adc_api {
+    pub open: ::core::option::Option<
+        unsafe extern "C" fn(p_ctrl: *mut adc_ctrl_t, p_cfg: *const adc_cfg_t) -> fsp_err_t,
+    >,
+    pub scanCfg: ::core::option::Option<
+        unsafe extern "C" fn(
+            p_ctrl: *mut adc_ctrl_t,
+            p_extend: *const core::ffi::c_void,
+        ) -> fsp_err_t,
+    >,
+    pub scanStart:
+        ::core::option::Option<unsafe extern "C" fn(p_ctrl: *mut adc_ctrl_t) -> fsp_err_t>,
+    pub scanGroupStart: ::core::option::Option<
+        unsafe extern "C" fn(p_ctrl: *mut adc_ctrl_t, group_mask: adc_group_mask_t) -> fsp_err_t,
+    >,
+    pub scanStop:
+        ::core::option::Option<unsafe extern "C" fn(p_ctrl: *mut adc_ctrl_t) -> fsp_err_t>,
+    pub scanStatusGet: ::core::option::Option<
+        unsafe extern "C" fn(p_ctrl: *mut adc_ctrl_t, p_status: *mut adc_status_t) -> fsp_err_t,
+    >,
+    pub read: ::core::option::Option<
+        unsafe extern "C" fn(
+            p_ctrl: *mut adc_ctrl_t,
+            reg_id: adc_channel_t,
+            p_data: *mut u16,
+        ) -> fsp_err_t,
+    >,
+    pub read32: ::core::option::Option<
+        unsafe extern "C" fn(
+            p_ctrl: *mut adc_ctrl_t,
+            reg_id: adc_channel_t,
+            p_data: *mut u32,
+        ) -> fsp_err_t,
+    >,
+    pub calibrate: ::core::option::Option<
+        unsafe extern "C" fn(
+            p_ctrl: *mut adc_ctrl_t,
+            p_extend: *const core::ffi::c_void,
+        ) -> fsp_err_t,
+    >,
+    pub offsetSet: ::core::option::Option<
+        unsafe extern "C" fn(
+            p_ctrl: *mut adc_ctrl_t,
+            reg_id: adc_channel_t,
+            offset: i32,
+        ) -> fsp_err_t,
+    >,
+    pub callbackSet: ::core::option::Option<
+        unsafe extern "C" fn(
+            p_ctrl: *mut adc_ctrl_t,
+            p_callback: ::core::option::Option<unsafe extern "C" fn(arg1: *mut adc_callback_args_t)>,
+            p_context: *mut core::ffi::c_void,
+            p_callback_memory: *mut adc_callback_args_t,
+        ) -> fsp_err_t,
+    >,
+    pub close: ::core::option::Option<unsafe extern "C" fn(p_ctrl: *mut adc_ctrl_t) -> fsp_err_t>,
+    pub infoGet: ::core::option::Option<
+        unsafe extern "C" fn(p_ctrl: *mut adc_ctrl_t, p_adc_info: *mut adc_info_t) -> fsp_err_t,
+    >,
+}
+pub type adc_api_t = st_adc_api;
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct st_adc_instance {
+    pub p_ctrl: *mut adc_ctrl_t,
+    pub p_cfg: *const adc_cfg_t,
+    pub p_channel_cfg: *const core::ffi::c_void,
+    pub p_api: *const adc_api_t,
+}
+pub type adc_instance_t = st_adc_instance;
 pub type ioport_size_t = u16;
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
