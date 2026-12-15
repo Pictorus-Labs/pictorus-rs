@@ -8,7 +8,7 @@
 // be right, is unaffected.
 #![cfg_attr(target_os = "none", no_std)]
 
-use pictorus_fsp::{FspOutputPin, FspPwm, Peripherals};
+use pictorus_fsp::{FspAdcChannel, FspOutputPin, FspPwm, Peripherals};
 
 #[global_allocator]
 static HEAP: embedded_alloc::Heap = embedded_alloc::Heap::empty();
@@ -25,19 +25,27 @@ struct IoManager {
     led_0: FspOutputPin,
     led_1: FspOutputPin,
     pwm_0: FspPwm,
+    adc_0: FspAdcChannel,
 }
 
 impl IoManager {
     fn new() -> pictorus_fsp::Result<Self> {
-        let peripherals = Peripherals::take()?;
+        let mut peripherals = Peripherals::take()?;
         Ok(Self {
             led_0: peripherals.gpio_output(0)?,
             led_1: peripherals.gpio_output(1)?,
             pwm_0: peripherals.pwm(0)?,
+            adc_0: peripherals.adc(0)?,
         })
     }
 
-    fn flush_inputs(&mut self) {}
+    /// TEMPLATE: called once at the end of every tick. Every input block with
+    /// per-tick state gets a `flush`; for ADC this is also what starts the
+    /// next Single Scan conversion.
+    fn flush_inputs(&mut self) {
+        use pictorus_internal::protocols::Flush;
+        self.adc_0.flush();
+    }
 }
 
 /// Stands in for `pictorus_internal::RuntimeContext`, which a generated
@@ -65,6 +73,8 @@ impl pictorus_traits::ModelClock for TickClock {
 pub struct AppInterface {
     io_manager: IoManager,
     ticks: u64,
+    /// The latest ADC sample, held so that a debugger can watch it.
+    adc_sample: u16,
 }
 
 #[unsafe(no_mangle)]
@@ -75,6 +85,7 @@ pub extern "C" fn app_interface_new() -> *mut AppInterface {
     alloc::boxed::Box::into_raw(alloc::boxed::Box::new(AppInterface {
         io_manager,
         ticks: 0,
+        adc_sample: 0,
     }))
 }
 
@@ -111,6 +122,12 @@ pub unsafe extern "C" fn app_interface_update(app: *mut AppInterface, app_time_s
         &pictorus_blocks::PwmBlockParams::new(),
         &clock,
         (1_000.0, duty, 1.0 - duty),
+    );
+
+    app.adc_sample = pictorus_traits::InputBlock::input(
+        &mut app.io_manager.adc_0,
+        &pictorus_blocks::AdcBlockParams::new(),
+        &clock,
     );
 
     app.io_manager.flush_inputs();

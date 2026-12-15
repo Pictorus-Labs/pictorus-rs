@@ -80,6 +80,25 @@ typedef enum e_bsp_delay_units
     BSP_DELAY_UNITS_MICROSECONDS = 1,
 } bsp_delay_units_t;
 
+/* ADC information structure, opaque.
+ *
+ * The real adc_info_t names an elc_event_t, whose width is per-part: the
+ * enumeration is generated from each device's event list, so it is two bytes on
+ * a part with more than 256 events and one byte on a smaller part. No single
+ * shim declaration is correct for every part, and a wrong one would shift every
+ * adc_info_t field after it.
+ *
+ * These two overrides are FSP's own mechanism for a part without an ELC -- RA0E3
+ * defines both in its bsp_override.h. The first stops r_adc_api.h including
+ * r_elc_api.h; the second stops it defining adc_info_t, which is then declared
+ * here as an incomplete type. adc_info_t only ever reaches the interface layer
+ * through a pointer, adc_api_t::infoGet's out-parameter, so a pointer to an
+ * incomplete type binds every signature that names it while declaring no
+ * layout at all. Reading adc_info_t from Rust would need this revisited. */
+#define BSP_OVERRIDE_ADC_INCLUDE
+#define BSP_OVERRIDE_ADC_INFO_T
+typedef struct st_adc_info adc_info_t;
+
 /* Do not add R_BSP_PinRead, R_BSP_PinWrite, R_BSP_PinCfg or
  * R_BSP_PinAccessEnable/Disable here: they are __STATIC_INLINE with no
  * out-of-line fallback, so they emit no symbol and bindgen produces nothing.

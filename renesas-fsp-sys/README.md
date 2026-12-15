@@ -5,7 +5,8 @@ with `bindgen` from a curated subset of the FSP 6.6.0 interface headers in
 `vendor/`. This crate contains declarations only; the driver implementations
 built on top of it live in `pictorus-fsp`.
 
-Coverage is IOPORT (GPIO) and timer (PWM). Other peripherals will be added later.
+Coverage is IOPORT (GPIO), timer (PWM) and ADC. Other peripherals will be added
+later.
 
 ## How FSP drivers are shaped
 
@@ -28,7 +29,8 @@ Each interface defines four types, named consistently. For IOPORT:
 | `ioport_instance_t` | `{ p_ctrl, p_cfg, p_api }` — the handle tying the three together. |
 
 **This crate binds the interface layer only.** Everything in
-`bindings/generated.rs` comes from `r_ioport_api.h` and `r_timer_api.h`.
+`bindings/generated.rs` comes from `r_ioport_api.h`, `r_timer_api.h` and
+`r_adc_api.h`.
 
 ### Example: reading a GPIO pin
 
@@ -80,9 +82,9 @@ what `pinWrite` needs:
 fsp_err_t (* pinWrite)(ioport_ctrl_t * const p_ctrl, bsp_io_port_pin_t pin, bsp_io_level_t level);
 ```
 
-Two BSP typedefs, no registers. Across both headers this crate binds, the total
-comes to five types and two functions, and `shim/bsp_api.h` declares them by
-hand:
+Two BSP typedefs, no registers. Across the headers this crate binds, the total
+comes to five types and two functions, plus one incomplete type, and
+`shim/bsp_api.h` declares them by hand:
 
 | Shim declaration | Where it shows up |
 |---|---|
@@ -92,12 +94,26 @@ hand:
 | `IRQn_Type` | `timer_cfg_t::cycle_end_irq` |
 | `bsp_delay_units_t` | the units argument to `R_BSP_SoftwareDelay` |
 | `R_BSP_SoftwareDelay`, `R_FSP_VersionGet` | the only two functions this crate declares at all |
+| `adc_info_t`, incomplete | `adc_api_t::infoGet`'s out-parameter — see below |
 
 Those two functions are the only BSP entry points here because they are the only
 ones that emit a linkable symbol. `R_BSP_PinRead`, `R_BSP_PinWrite` and their
 neighbours are `__STATIC_INLINE` with no out-of-line fallback, so bindgen
 produces nothing for them — reach a pin through the `ioport_api_t` vtable
 instead.
+
+`adc_info_t` is the exception to declaring the real type. The real one names an
+`elc_event_t`, the Event Link Controller event number, whose width varies
+per-part (two bytes on an RA4M2, one bytes on devices with fewer than 256 events)
+so no single shim declaration is correct. Instead the shim defines
+`BSP_OVERRIDE_ADC_INCLUDE` and `BSP_OVERRIDE_ADC_INFO_T`, the overrides FSP itself
+uses for a part with no ELC (RA0E3's `bsp_override.h` sets both). They stop
+`r_adc_api.h` including `r_elc_api.h` and defining `adc_info_t`, and the shim
+declares `adc_info_t` as an incomplete struct. The interface layer only ever
+passes it by pointer, so every signature still binds and no layout is claimed.
+`r_transfer_api.h` is vendored because `r_adc_api.h` includes it
+unconditionally, but its only use there was inside `adc_info_t`, so `build.rs`
+blocklists its items.
 
 `shim/assert.h` is a stub for the one libc header `fsp_common_api.h` includes,
 which `-nostdlibinc` otherwise removes.
@@ -227,11 +243,7 @@ If the new header names a BSP type `shim/bsp_api.h` does not declare, step 4
 fails to parse — declare it there as an `enum` carrying the real type's extreme
 values, following the existing ones.
 
-Two peripherals need more than that, and both were in scope for the prototype
-this crate came from:
+One peripheral needs more than that:
 
-- **ADC.** `adc_info_t` names an `elc_event_t`, and unlike the five shim types
-  its width is genuinely per-part — two bytes on an RA4M2, but one on a device
-  with fewer than 256 events. There is no single correct shim declaration.
 - **CAN.** `can_frame_t`'s `data[]` is 8 bytes under `r_can.h` and 64 under
   `r_canfd.h`, so the two headers must never reach one translation unit.

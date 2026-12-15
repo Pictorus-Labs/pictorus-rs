@@ -18,6 +18,9 @@ pub struct st_rm_pictorus_bindings {
     pub gpio_pin_count: u8,
     pub pp_pwm: *const *const timer_instance_t,
     pub pwm_count: u8,
+    pub pp_adc: *const *const core::ffi::c_void,
+    pub p_adc_channels: *const i8,
+    pub adc_count: u8,
 }
 pub type rm_pictorus_bindings_t = st_rm_pictorus_bindings;
 #[repr(C)]

@@ -10,11 +10,13 @@ extern crate alloc;
 
 mod error;
 
+pub mod adc_protocol;
 pub mod app;
 pub mod gpio_protocol;
 pub mod peripherals;
 pub mod pwm_protocol;
 
+pub use adc_protocol::{FspAdcChannel, FspAdcUnit};
 pub use error::{FspError, Result};
 pub use gpio_protocol::{FspInputPin, FspOutputPin, FspPin, Ioport};
 pub use peripherals::Peripherals;
