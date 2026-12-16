@@ -5,14 +5,14 @@
 //! may be absent in a model that wires only one channel.
 //!
 //! Values are raw converter counts, as on every other Pictorus target. Nothing
-//! here scales or clamps to the converter's resolution. The FSP API's `dac_api_t` 
-//! has no `infoGet`, and information like whether a unit is 8 or 12 bits or if 
+//! here scales or clamps to the converter's resolution. The FSP API's `dac_api_t`
+//! has no `infoGet`, and information like whether a unit is 8 or 12 bits or if
 //! it is flush-left or flush-right, lives in each implementation's `p_extend`,
 //! which the interface layer cannot see.
 
 use pictorus_blocks::DacBlockParams;
 use pictorus_traits::{Matrix, ModelClock, OutputBlock, PassBy};
-use renesas_fsp_sys::{dac_api_t, dac_instance_t};
+use renesas_fsp_sys::{dac_api_t, dac_instance_t, fsp_err_t};
 
 use crate::error::{FspError, Result, check};
 
@@ -54,11 +54,21 @@ impl DacChannel {
         Ok((instance, api))
     }
 
+    /// Start the channel's output, accepting one that `open` already started.
+    ///
+    /// `r_dac`'s `open` enables channel 0's output itself when the unit uses
+    /// the internal reference voltage, to let the reference settle. With
+    /// parameter checking enabled, every FSP DAC driver's `start` then reports
+    /// `FSP_ERR_IN_USE`, which here means the output is already running rather
+    /// than that anything failed.
     fn start(&self) -> Result<()> {
         let (instance, api) = self.parts()?;
         let start = api.start.ok_or(FspError::UNIMPLEMENTED)?;
         // SAFETY: open's contract.
-        check(unsafe { start(instance.p_ctrl) })
+        match unsafe { start(instance.p_ctrl) } {
+            fsp_err_t::FSP_ERR_IN_USE => Ok(()),
+            err => check(err),
+        }
     }
 
     fn write(&self, value: u16) -> Result<()> {
@@ -158,6 +168,9 @@ mod tests {
         calls: RefCell<Vec<&'static str>>,
         /// The call that returns an error, if any.
         failing: Cell<Option<&'static str>>,
+        /// Output already enabled, as `r_dac`'s `open` leaves channel 0 when
+        /// the unit uses the internal reference voltage.
+        already_started: Cell<bool>,
         written: RefCell<Vec<u16>>,
     }
 
@@ -189,7 +202,12 @@ mod tests {
     }
 
     unsafe extern "C" fn start(ctrl: *mut dac_ctrl_t) -> fsp_err_t {
-        fake(ctrl).record("start")
+        let err = fake(ctrl).record("start");
+        if fake(ctrl).already_started.get() {
+            fsp_err_t::FSP_ERR_IN_USE
+        } else {
+            err
+        }
     }
 
     unsafe extern "C" fn write(ctrl: *mut dac_ctrl_t, value: u16) -> fsp_err_t {
@@ -324,6 +342,17 @@ mod tests {
             FspError(fsp_err_t::FSP_ERR_ASSERTION)
         );
         assert_eq!(a.fake.calls(), ["open", "start", "close"]);
+    }
+
+    #[test]
+    fn a_channel_already_started_by_open_is_kept() {
+        let a = fixture();
+        a.fake.already_started.set(true);
+        let mut dac = unsafe { FspDac::open([a.ptr(), None]) }.unwrap();
+        assert_eq!(a.fake.calls(), ["open", "start"]);
+
+        output(&mut dac, 2048.0, 0.0);
+        assert_eq!(a.fake.written(), [2048]);
     }
 
     /// Nothing was opened, so there is nothing to close.
