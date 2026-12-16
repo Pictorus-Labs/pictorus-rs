@@ -18,6 +18,7 @@ src/peripherals.rs       Peripherals: the table, by model I/O index
 src/gpio_protocol.rs     FspPin, Ioport, FspInputPin, FspOutputPin
 src/pwm_protocol.rs      FspPwm
 src/adc_protocol.rs      FspAdcUnit, FspAdcChannel
+src/dac_protocol.rs      FspDac
 examples/fsp_module.rs   staticlib — the only linkable build shape
 ```
 
@@ -58,6 +59,7 @@ let mut p = Peripherals::take()?;
 let led = p.gpio_output(0)?;   // first GPIO block in the model
 let motor = p.pwm(0)?;         // first PWM block
 let pot = p.adc(0)?;           // first ADC block
+let wave = p.dac(0)?;          // first DAC block
 ```
 
 ## ABI
@@ -79,9 +81,9 @@ Only a host build may update it, for the same reason as in `renesas-fsp-sys`:
 bindgen emits layout assertions for Arm targets but not for the host, and the
 assertion-free form is canonical.
 
-`rm_pictorus_bindings_t` carries GPIO, PWM and ADC. GPIO and PWM are typed,
-because the module requires IOPORT and a timer unconditionally. ADC, and every
-peripheral added after it, arrives as `void const *` — `adc_instance_t` and
+`rm_pictorus_bindings_t` carries GPIO, PWM, ADC and DAC. GPIO and PWM are
+typed, because the module requires IOPORT and a timer unconditionally. ADC, DAC
+and every peripheral added after them arrive as `void const *` — `adc_instance_t` and
 friends come from headers a project only contains when its stack selects the
 matching component, and this header is reached from `hal_data.h`, so naming one
 would break every project whose model does not use that peripheral. Append
@@ -137,6 +139,14 @@ The first tick reads before any scan has been re-armed and may see zero.
 **`r_adc_b` units are never calibrated.** `r_adc_b` (RA6T2, RA8) refuses
 `scanStart` until `calibrate` has completed, so on those parts `Peripherals::adc`
 fails with `FSP_ERR_INVALID_STATE`.
+
+**DAC blocks span two FSP instances.** A Pictorus DAC block drives two values,
+but FSP gives each DAC channel its own `dac_instance_t`, so the table carries
+two parallel arrays, `pp_dac_ch0` and `pp_dac_ch1`. A `NULL` entry leaves that
+value unwired, which is how a part with a single DAC channel is described.
+Values are raw counts passed to `dac_api_t::write` unscaled and unclamped; the
+converter's resolution and data alignment are not visible through the interface
+layer, so the model has to produce counts that suit the configured unit.
 
 **The time base must have an interrupt priority set** in the configurator. A
 blank priority allocates no vector, so the callback never fires,

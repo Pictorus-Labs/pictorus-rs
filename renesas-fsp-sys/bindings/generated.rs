@@ -588,6 +588,51 @@ pub struct st_adc_instance {
     pub p_api: *const adc_api_t,
 }
 pub type adc_instance_t = st_adc_instance;
+impl e_dac_data_format {
+    pub const DAC_DATA_FORMAT_FLUSH_RIGHT: e_dac_data_format = e_dac_data_format(0);
+    pub const DAC_DATA_FORMAT_FLUSH_LEFT: e_dac_data_format = e_dac_data_format(1);
+}
+#[repr(transparent)]
+#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+pub struct e_dac_data_format(pub core::ffi::c_uchar);
+pub use self::e_dac_data_format as dac_data_format_t;
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dac_info {
+    pub bit_width: u8,
+}
+pub type dac_info_t = dac_info;
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct st_dac_cfg {
+    pub channel: u8,
+    pub ad_da_synchronized: bool,
+    pub p_extend: *const core::ffi::c_void,
+}
+pub type dac_cfg_t = st_dac_cfg;
+pub type dac_ctrl_t = core::ffi::c_void;
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct st_dac_api {
+    pub open: ::core::option::Option<
+        unsafe extern "C" fn(p_ctrl: *mut dac_ctrl_t, p_cfg: *const dac_cfg_t) -> fsp_err_t,
+    >,
+    pub close: ::core::option::Option<unsafe extern "C" fn(p_ctrl: *mut dac_ctrl_t) -> fsp_err_t>,
+    pub write: ::core::option::Option<
+        unsafe extern "C" fn(p_ctrl: *mut dac_ctrl_t, value: u16) -> fsp_err_t,
+    >,
+    pub start: ::core::option::Option<unsafe extern "C" fn(p_ctrl: *mut dac_ctrl_t) -> fsp_err_t>,
+    pub stop: ::core::option::Option<unsafe extern "C" fn(p_ctrl: *mut dac_ctrl_t) -> fsp_err_t>,
+}
+pub type dac_api_t = st_dac_api;
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct st_dac_instance {
+    pub p_ctrl: *mut dac_ctrl_t,
+    pub p_cfg: *const dac_cfg_t,
+    pub p_api: *const dac_api_t,
+}
+pub type dac_instance_t = st_dac_instance;
 pub type ioport_size_t = u16;
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]

@@ -15,5 +15,6 @@
  */
 
 #include "r_adc_api.h"    /* ADC  */
+#include "r_dac_api.h"    /* DAC  */
 #include "r_ioport_api.h" /* GPIO */
 #include "r_timer_api.h"  /* PWM  */
