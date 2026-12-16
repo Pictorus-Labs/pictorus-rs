@@ -75,8 +75,6 @@ impl pictorus_traits::ModelClock for TickClock {
 pub struct AppInterface {
     io_manager: IoManager,
     ticks: u64,
-    /// The latest ADC sample, held so that a debugger can watch it.
-    adc_sample: u16,
 }
 
 #[unsafe(no_mangle)]
@@ -87,7 +85,6 @@ pub extern "C" fn app_interface_new() -> *mut AppInterface {
     alloc::boxed::Box::into_raw(alloc::boxed::Box::new(AppInterface {
         io_manager,
         ticks: 0,
-        adc_sample: 0,
     }))
 }
 
@@ -136,12 +133,6 @@ pub unsafe extern "C" fn app_interface_update(app: *mut AppInterface, app_time_s
         &pictorus_traits::Matrix {
             data: [[ramp], [4095.0 - ramp]],
         },
-    );
-
-    app.adc_sample = pictorus_traits::InputBlock::input(
-        &mut app.io_manager.adc_0,
-        &pictorus_blocks::AdcBlockParams::new(),
-        &clock,
     );
 
     app.io_manager.flush_inputs();
