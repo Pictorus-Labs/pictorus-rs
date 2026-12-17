@@ -75,8 +75,21 @@ impl FspError {
     pub const NO_SUCH_BLOCK: Self = Self(fsp_err_t::FSP_ERR_NOT_FOUND);
 
     /// The model's ADC inputs span more distinct units than
-    /// [`crate::adc_protocol::MAX_ADC_UNITS`].
+    /// [`crate::adc_protocol::MAX_ADC_UNITS`], or its I2C peripherals more
+    /// distinct buses than `i2c_protocol::MAX_I2C_BUSES`.
     pub const TOO_MANY_UNITS: Self = Self(fsp_err_t::FSP_ERR_OVERFLOW);
+
+    /// A transfer's completion callback did not arrive within its timeout.
+    pub const TRANSFER_TIMEOUT: Self = Self(fsp_err_t::FSP_ERR_TIMEOUT);
+
+    /// A transfer's callback reported that the driver aborted it, as an I2C
+    /// driver does on a NACK, arbitration loss or bus timeout.
+    pub const TRANSFER_ABORTED: Self = Self(fsp_err_t::FSP_ERR_ABORTED);
+
+    /// A transfer longer than
+    /// [`BUFF_SIZE_BYTES`](pictorus_internal::protocols::BUFF_SIZE_BYTES), the
+    /// capacity of a wrapper's transfer buffers.
+    pub const BUFFER_TOO_LARGE: Self = Self(fsp_err_t::FSP_ERR_INVALID_SIZE);
 }
 
 /// Turn an `fsp_err_t` returned across FFI into a `Result`.

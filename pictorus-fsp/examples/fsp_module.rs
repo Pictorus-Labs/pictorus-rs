@@ -8,7 +8,7 @@
 // be right, is unaffected.
 #![cfg_attr(target_os = "none", no_std)]
 
-use pictorus_fsp::{FspAdcChannel, FspDac, FspOutputPin, FspPwm, Peripherals};
+use pictorus_fsp::{FspAdcChannel, FspDac, FspI2c, FspOutputPin, FspPwm, Peripherals};
 
 #[global_allocator]
 static HEAP: embedded_alloc::Heap = embedded_alloc::Heap::empty();
@@ -27,6 +27,7 @@ struct IoManager {
     pwm_0: FspPwm,
     adc_0: FspAdcChannel,
     dac_0: FspDac,
+    i2c_0: FspI2c,
 }
 
 impl IoManager {
@@ -38,6 +39,7 @@ impl IoManager {
             pwm_0: peripherals.pwm(0)?,
             adc_0: peripherals.adc(0)?,
             dac_0: peripherals.dac(0)?,
+            i2c_0: peripherals.i2c(0)?,
         })
     }
 
@@ -133,6 +135,13 @@ pub unsafe extern "C" fn app_interface_update(app: *mut AppInterface, app_time_s
         &pictorus_traits::Matrix {
             data: [[ramp], [4095.0 - ramp]],
         },
+    );
+
+    // Read the WHO_AM_I register (0x75) of an MPU-6050-style IMU at 0x68.
+    let _who_am_i = pictorus_traits::InputBlock::input(
+        &mut app.io_manager.i2c_0,
+        &pictorus_blocks::I2cInputBlockParams::new(104.0, 117.0, 1.0, 0.0),
+        &clock,
     );
 
     app.io_manager.flush_inputs();

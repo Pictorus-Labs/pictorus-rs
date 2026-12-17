@@ -19,6 +19,9 @@ src/gpio_protocol.rs     FspPin, Ioport, FspInputPin, FspOutputPin
 src/pwm_protocol.rs      FspPwm
 src/adc_protocol.rs      FspAdcUnit, FspAdcChannel
 src/dac_protocol.rs      FspDac
+src/i2c_protocol.rs      FspI2c
+src/sync.rs              EventFlag: waiting on an FSP callback with a timeout
+src/buffer.rs            TransferBuffer: memory an in-flight transfer can use
 examples/fsp_module.rs   staticlib — the only linkable build shape
 ```
 
@@ -60,6 +63,7 @@ let led = p.gpio_output(0)?;   // first GPIO block in the model
 let motor = p.pwm(0)?;         // first PWM block
 let pot = p.adc(0)?;           // first ADC block
 let wave = p.dac(0)?;          // first DAC block
+let imu = p.i2c(0)?;           // first I2C peripheral
 ```
 
 ## ABI
@@ -81,9 +85,9 @@ Only a host build may update it, for the same reason as in `renesas-fsp-sys`:
 bindgen emits layout assertions for Arm targets but not for the host, and the
 assertion-free form is canonical.
 
-`rm_pictorus_bindings_t` carries GPIO, PWM, ADC and DAC. GPIO and PWM are
-typed, because the module requires IOPORT and a timer unconditionally. ADC, DAC
-and every peripheral added after them arrive as `void const *` — `adc_instance_t` and
+`rm_pictorus_bindings_t` carries GPIO, PWM, ADC, DAC and I2C. GPIO and PWM are
+typed, because the module requires IOPORT and a timer unconditionally. ADC, DAC,
+I2C and every peripheral added after them arrive as `void const *` — `adc_instance_t` and
 friends come from headers a project only contains when its stack selects the
 matching component, and this header is reached from `hal_data.h`, so naming one
 would break every project whose model does not use that peripheral. Append
@@ -147,6 +151,15 @@ value unwired, which is how a part with a single DAC channel is described.
 Values are raw counts passed to `dac_api_t::write` unscaled and unclamped; the
 converter's resolution and data alignment are not visible through the interface
 layer, so the model has to produce counts that suit the configured unit.
+
+**I2C blocks wait for their transfers.** FSP I2C transfers complete in an ISR,
+so each one spins until the driver's callback arrives, bounded by 50 ms plus
+time for its length at 100 kHz. A NACK, an abort or a timeout aborts the
+driver, and a failed read yields no data. Several I2C peripherals may share one
+bus; the slave address comes from each block, so the instance's configured
+address is never used. Bitrate comes from the configurator, and the I2C
+`frequency` app param is ignored. The driver needs an interrupt priority set,
+or no callback arrives and every transfer times out.
 
 **The time base must have an interrupt priority set** in the configurator. A
 blank priority allocates no vector, so the callback never fires,

@@ -24,6 +24,8 @@ pub struct st_rm_pictorus_bindings {
     pub pp_dac_ch0: *const *const core::ffi::c_void,
     pub pp_dac_ch1: *const *const core::ffi::c_void,
     pub dac_count: u8,
+    pub pp_i2c: *const *const core::ffi::c_void,
+    pub i2c_count: u8,
 }
 pub type rm_pictorus_bindings_t = st_rm_pictorus_bindings;
 #[repr(C)]

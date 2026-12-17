@@ -1,9 +1,9 @@
 //! Raw FFI declarations for the Renesas Flexible Software Package (FSP),
-//! covering IOPORT (GPIO), timer (PWM), ADC and DAC from FSP 6.6.0.
+//! covering IOPORT (GPIO), timer (PWM), ADC, DAC and I2C master from FSP 6.6.0.
 //!
 //! Only FSP's *interface* layer is bound -- `r_ioport_api.h`, `r_timer_api.h`,
-//! `r_adc_api.h` and `r_dac_api.h`, which describe what a peripheral does rather than which
-//! registers it does it with. The *instance* layer (`r_ioport.h`, `r_gpt.h`)
+//! `r_adc_api.h`, `r_dac_api.h` and `r_i2c_master_api.h`, which describe what a
+//! peripheral does rather than which registers it does it with. The *instance* layer (`r_ioport.h`, `r_gpt.h`)
 //! names device registers that do not exist until a user configures an e2
 //! studio project, so it cannot be bound here.
 //!
@@ -101,8 +101,8 @@ mod tests {
         );
     }
 
-    /// The vtable slots the `pictorus-fsp` GPIO, PWM, ADC and DAC implementations
-    /// are built on. Present and non-null is not checkable here -- these are
+    /// The vtable slots the `pictorus-fsp` GPIO, PWM, ADC, DAC and I2C
+    /// implementations are built on. Present and non-null is not checkable here -- these are
     /// function-pointer *fields* -- but a pack upgrade that renames or removes
     /// one should fail here rather than in a downstream crate.
     #[test]
@@ -130,5 +130,21 @@ mod tests {
 
         let dac: dac_api_t = unsafe { core::mem::zeroed() };
         let _ = (dac.open, dac.write, dac.start, dac.close);
+
+        let i2c: i2c_master_api_t = unsafe { core::mem::zeroed() };
+        let _ = (
+            i2c.open,
+            i2c.read,
+            i2c.write,
+            i2c.abort,
+            i2c.slaveAddressSet,
+            i2c.callbackSet,
+            i2c.close,
+        );
+
+        assert_eq!(i2c_master_addr_mode_t::I2C_MASTER_ADDR_MODE_7BIT.0, 1);
+        assert_eq!(i2c_master_event_t::I2C_MASTER_EVENT_ABORTED.0, 1);
+        assert_eq!(i2c_master_event_t::I2C_MASTER_EVENT_RX_COMPLETE.0, 2);
+        assert_eq!(i2c_master_event_t::I2C_MASTER_EVENT_TX_COMPLETE.0, 3);
     }
 }

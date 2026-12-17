@@ -136,6 +136,14 @@ typedef struct st_rm_pictorus_bindings
     void const * const * pp_dac_ch1;
     uint8_t              dac_count;
 
+    /* I2C buses, one per I2C peripheral of the model: pp_i2c[i] is the
+     * i2c_master_instance_t const * the model's i'th I2C peripheral talks
+     * through. Several peripherals may share one bus, with a device at a
+     * different address on each, in which case its pointer repeats. Slave
+     * addresses come from the model's blocks, not from the instance's cfg. */
+    void const * const * pp_i2c;
+    uint8_t              i2c_count;
+
     /*
      * Adding a field is an ABI change, and a silent one -- see the "What must
      * stay true" note above. Append rather than insert, and refresh
