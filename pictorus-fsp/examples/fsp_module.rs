@@ -8,7 +8,7 @@
 // be right, is unaffected.
 #![cfg_attr(target_os = "none", no_std)]
 
-use pictorus_fsp::{FspAdcChannel, FspOutputPin, FspPwm, Peripherals};
+use pictorus_fsp::{FspAdcChannel, FspDac, FspOutputPin, FspPwm, Peripherals};
 
 #[global_allocator]
 static HEAP: embedded_alloc::Heap = embedded_alloc::Heap::empty();
@@ -26,6 +26,7 @@ struct IoManager {
     led_1: FspOutputPin,
     pwm_0: FspPwm,
     adc_0: FspAdcChannel,
+    dac_0: FspDac,
 }
 
 impl IoManager {
@@ -36,6 +37,7 @@ impl IoManager {
             led_1: peripherals.gpio_output(1)?,
             pwm_0: peripherals.pwm(0)?,
             adc_0: peripherals.adc(0)?,
+            dac_0: peripherals.dac(0)?,
         })
     }
 
@@ -73,8 +75,6 @@ impl pictorus_traits::ModelClock for TickClock {
 pub struct AppInterface {
     io_manager: IoManager,
     ticks: u64,
-    /// The latest ADC sample, held so that a debugger can watch it.
-    adc_sample: u16,
 }
 
 #[unsafe(no_mangle)]
@@ -85,7 +85,6 @@ pub extern "C" fn app_interface_new() -> *mut AppInterface {
     alloc::boxed::Box::into_raw(alloc::boxed::Box::new(AppInterface {
         io_manager,
         ticks: 0,
-        adc_sample: 0,
     }))
 }
 
@@ -124,10 +123,16 @@ pub unsafe extern "C" fn app_interface_update(app: *mut AppInterface, app_time_s
         (1_000.0, duty, 1.0 - duty),
     );
 
-    app.adc_sample = pictorus_traits::InputBlock::input(
-        &mut app.io_manager.adc_0,
-        &pictorus_blocks::AdcBlockParams::new(),
+    // Raw counts, ramping across a 12-bit converter's range on one channel and
+    // its mirror image on the other.
+    let ramp = duty * 4095.0;
+    pictorus_traits::OutputBlock::output(
+        &mut app.io_manager.dac_0,
+        &pictorus_blocks::DacBlockParams::new(),
         &clock,
+        &pictorus_traits::Matrix {
+            data: [[ramp], [4095.0 - ramp]],
+        },
     );
 
     app.io_manager.flush_inputs();

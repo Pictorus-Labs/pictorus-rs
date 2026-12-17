@@ -124,6 +124,18 @@ typedef struct st_rm_pictorus_bindings
     int8_t const *       p_adc_channels;
     uint8_t              adc_count;
 
+    /* DAC outputs, one per DAC block, as parallel arrays: pp_dac_ch0[i] and
+     * pp_dac_ch1[i] are the dac_instance_t const * the model's i'th DAC block
+     * drives with its first and second value. FSP gives each DAC channel its
+     * own instance, so a block's two channels are two instances.
+     *
+     * A NULL entry leaves that value of the block unwired, which is how a
+     * part with a single DAC channel is described. Values are raw converter
+     * counts, passed to dac_api_t::write unscaled. */
+    void const * const * pp_dac_ch0;
+    void const * const * pp_dac_ch1;
+    uint8_t              dac_count;
+
     /*
      * Adding a field is an ABI change, and a silent one -- see the "What must
      * stay true" note above. Append rather than insert, and refresh

@@ -5,8 +5,8 @@ with `bindgen` from a curated subset of the FSP 6.6.0 interface headers in
 `vendor/`. This crate contains declarations only; the driver implementations
 built on top of it live in `pictorus-fsp`.
 
-Coverage is IOPORT (GPIO), timer (PWM) and ADC. Other peripherals will be added
-later.
+Coverage is IOPORT (GPIO), timer (PWM), ADC and DAC. Other peripherals will be
+added later.
 
 ## How FSP drivers are shaped
 
@@ -29,8 +29,8 @@ Each interface defines four types, named consistently. For IOPORT:
 | `ioport_instance_t` | `{ p_ctrl, p_cfg, p_api }` — the handle tying the three together. |
 
 **This crate binds the interface layer only.** Everything in
-`bindings/generated.rs` comes from `r_ioport_api.h`, `r_timer_api.h` and
-`r_adc_api.h`.
+`bindings/generated.rs` comes from `r_ioport_api.h`, `r_timer_api.h`,
+`r_adc_api.h` and `r_dac_api.h`.
 
 ### Example: reading a GPIO pin
 
