@@ -178,7 +178,10 @@ typedef struct st_rm_pictorus_instance_ctrl
 
     /* Set by the time-base callback, cleared by the loop. */
     volatile bool     tick_pending;
-    /* Keeps track of missed ticks in the timer callback. */
+    /* Time-base periods that ended while the previous one was still pending,
+     * i.e. the loop was busy for a whole period. When the timestep spans
+     * several periods this grows during any step longer than one period, which
+     * is not a missed deadline -- see missed_steps for those. */
     volatile uint32_t missed_ticks;
 
     /* Software extension of the time base. The hardware counter is 16 or 32
@@ -193,6 +196,16 @@ typedef struct st_rm_pictorus_instance_ctrl
 
     /* Whether the time base counts up or down, from timer_info_t. */
     timer_direction_t timer_direction;
+
+    /* The model's fundamental timestep, from
+     * pictorus_rt_fundamental_timestep_us() at open(). run() steps the model
+     * once per timestep. */
+    uint64_t timestep_us;
+
+    /* Model steps run() skipped because a step, or something preempting the
+     * loop, overran by one or more whole timesteps. Written only by the loop;
+     * volatile so a debugger reads it current. */
+    volatile uint32_t missed_steps;
 } rm_pictorus_instance_ctrl_t;
 
 typedef struct st_rm_pictorus_api
@@ -205,7 +218,9 @@ typedef struct st_rm_pictorus_api
     /* Run the model for one time step. `app_time_s` is measured elapsed time */
     fsp_err_t (* update)(rm_pictorus_ctrl_t * const p_ctrl, double app_time_s);
 
-    /* Run until stopped. Does not return. */
+    /* Step the model once per fundamental timestep, at the measured time,
+     * until close() clears the control block. Pacing resolution is one
+     * time-base period. */
     fsp_err_t (* run)(rm_pictorus_ctrl_t * const p_ctrl);
 
     fsp_err_t (* close)(rm_pictorus_ctrl_t * const p_ctrl);
@@ -239,6 +254,11 @@ extern uint8_t g_rm_pictorus_heap[];
 /* Identifies the model build the library was generated from. Points at static
  * storage inside the library; never freed.  */
 char const * pictorus_rt_build_id(void);
+
+/* The model's fundamental timestep in microseconds: the period at which run()
+ * steps it. Read once, at open(), which rejects 0 and anything shorter than one
+ * time-base period. */
+uint64_t pictorus_rt_fundamental_timestep_us(void);
 
 /* Hand the Rust allocator its heap arena. Call once, before app_interface_new().
  * `p_base` must remain valid for the life of the program. */

@@ -119,9 +119,10 @@ void rm_pictorus_timer_callback (timer_callback_args_t * p_args)
 
     p_ctrl->elapsed_periods++;
 
-    /* A tick that arrives while the previous one is still running is a missed
-     * deadline. Counting it rather than queueing it keeps the loop from trying
-     * to catch up, which would only lengthen the overrun. */
+    /* A tick that arrives while the previous one is still unconsumed means the
+     * loop was busy for a whole period. Counting it rather than queueing it
+     * keeps the loop from seeing more than one tick per wait. Missed model
+     * deadlines are measured by run() itself, in missed_steps. */
     if (p_ctrl->tick_pending)
     {
         p_ctrl->missed_ticks++;
@@ -146,9 +147,13 @@ static fsp_err_t rm_pictorus_open (rm_pictorus_ctrl_t * const p_api_ctrl, rm_pic
 
     p_ctrl->p_cfg           = p_cfg;
     p_ctrl->p_build_id      = pictorus_rt_build_id();
+    p_ctrl->timestep_us     = pictorus_rt_fundamental_timestep_us();
     p_ctrl->tick_pending    = false;
     p_ctrl->missed_ticks    = 0U;
+    p_ctrl->missed_steps    = 0U;
     p_ctrl->elapsed_periods = 0U;
+
+    FSP_ERROR_RETURN(0U != p_ctrl->timestep_us, FSP_ERR_INVALID_ARGUMENT);
 
     /* Timer first: the model's constructors may read the clock, and a Pictorus
      * block that samples time before the time base is characterised would get
@@ -176,6 +181,15 @@ static fsp_err_t rm_pictorus_open (rm_pictorus_ctrl_t * const p_api_ctrl, rm_pic
     p_ctrl->timer_clock_hz      = info.clock_frequency;
     p_ctrl->timer_period_counts = info.period_counts;
     p_ctrl->timer_direction     = info.count_direction;
+
+    /* run() only looks at the clock when a tick wakes it, so it cannot meter a
+     * timestep shorter than one time-base period. The period is rounded up to
+     * whole microseconds, which for an integer timestep is the same test as
+     * timestep < period_counts / clock_hz without the overflow of
+     * multiplying the timestep out. */
+    uint64_t const period_us =
+        (((uint64_t) info.period_counts * 1000000ULL) + info.clock_frequency - 1U) / info.clock_frequency;
+    FSP_ERROR_RETURN(p_ctrl->timestep_us >= period_us, FSP_ERR_INVALID_RATE);
 
     err = p_timer->p_api->callbackSet(p_timer->p_ctrl, rm_pictorus_timer_callback, p_ctrl, NULL);
     FSP_ERROR_RETURN(FSP_SUCCESS == err, err);
@@ -212,7 +226,45 @@ static fsp_err_t rm_pictorus_update (rm_pictorus_ctrl_t * const p_api_ctrl, doub
 }
 
 /*
- * Run the model indefinitely.
+ * Sleep until the time base ticks, or the instance is closed, then consume the
+ * tick.
+ *
+ * PRIMASK is set around the check so that a tick landing between the check and
+ * the WFI cannot be lost: with PRIMASK set, a pending interrupt still wakes WFI
+ * but is not taken until PRIMASK is restored. BASEPRI, which FSP's critical
+ * section may use instead, would not do -- an interrupt it masks does not wake
+ * WFI at all.
+ *
+ * WFI enters Sleep, where the time base keeps running, as long as SBYCR.SSBY is
+ * clear, its reset state. Software Standby would stop the timer.
+ */
+static void rm_pictorus_wait_for_tick (rm_pictorus_instance_ctrl_t * const p_ctrl)
+{
+    uint32_t const primask = __get_PRIMASK();
+
+    for (;;)
+    {
+        __disable_irq();
+
+        if (p_ctrl->tick_pending || (RM_PICTORUS_OPEN != p_ctrl->open))
+        {
+            p_ctrl->tick_pending = false;
+            __set_PRIMASK(primask);
+
+            return;
+        }
+
+        __WFI();
+        __set_PRIMASK(primask);
+    }
+}
+
+/*
+ * Step the model once per fundamental timestep until closed.
+ *
+ * Scheduled by deadline against measured time rather than by counting ticks,
+ * so a timestep that is not a whole number of time-base periods still averages
+ * out exactly; each step lands on the first tick at or after its deadline.
  */
 static fsp_err_t rm_pictorus_run (rm_pictorus_ctrl_t * const p_api_ctrl)
 {
@@ -221,9 +273,31 @@ static fsp_err_t rm_pictorus_run (rm_pictorus_ctrl_t * const p_api_ctrl)
     FSP_ASSERT(NULL != p_ctrl);
     FSP_ERROR_RETURN(RM_PICTORUS_OPEN == p_ctrl->open, FSP_ERR_NOT_OPEN);
 
+    uint64_t const timestep_us = p_ctrl->timestep_us;
+
+    /* The first step runs immediately; later deadlines follow from it. */
+    uint64_t deadline_us = (uint64_t) (rm_pictorus_time_seconds(p_ctrl) * 1e6);
+
     while (RM_PICTORUS_OPEN == p_ctrl->open)
     {
-        app_interface_update(p_ctrl->p_app, rm_pictorus_time_seconds(p_ctrl));
+        double const   now_s  = rm_pictorus_time_seconds(p_ctrl);
+        uint64_t const now_us = (uint64_t) (now_s * 1e6);
+
+        if (now_us >= deadline_us)
+        {
+            /* Late by one or more whole timesteps: those steps are dropped
+             * rather than run back to back, which would only extend the
+             * overrun. This step stands in for the latest of them. */
+            uint64_t const skipped = (now_us - deadline_us) / timestep_us;
+            p_ctrl->missed_steps += (uint32_t) skipped;
+            deadline_us          += skipped * timestep_us;
+
+            app_interface_update(p_ctrl->p_app, now_s);
+
+            deadline_us += timestep_us;
+        }
+
+        rm_pictorus_wait_for_tick(p_ctrl);
     }
 
     return FSP_SUCCESS;

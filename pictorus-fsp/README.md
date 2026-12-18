@@ -34,6 +34,7 @@ FSP calls into Rust; Rust never overrides FSP.
                               │
                               ▼
               rm_pictorus_app.c :: open()
+                 ├─ pictorus_rt_fundamental_timestep_us()  ─▸ Rust: application crate
                  ├─ opens the time-base timer, reads its clock
                  ├─ pictorus_rt_heap_init(...)   ─────▸ Rust: application crate
                  ├─ pictorus_rt_bind(&bindings)  ─────▸ Rust: src/app.rs
@@ -41,9 +42,26 @@ FSP calls into Rust; Rust never overrides FSP.
                               │                          via Peripherals::take()
                               ▼
               rm_pictorus_app.c :: run()
-                 └─ per tick: app_interface_update(app, measured_seconds)
+                 └─ once per fundamental timestep:
+                      app_interface_update(app, measured_seconds)
                                                  ─────▸ Rust: one model step
 ```
+
+`run()` steps the model once per fundamental timestep, the value the
+application crate returns from `pictorus_rt_fundamental_timestep_us()`. It keeps
+a deadline in measured time, sleeps (WFI) until the next time-base tick, and
+steps once the deadline has passed. The time-base period therefore sets the
+resolution of the pacing: each step lands on the first tick at or after its
+deadline, so steps jitter by up to one period, and a timestep that is not a
+whole number of periods is still exact on average. `open()` fails with
+`FSP_ERR_INVALID_RATE` if the timestep is shorter than one period, and
+`FSP_ERR_INVALID_ARGUMENT` if it is zero.
+
+A step that overruns by one or more whole timesteps is not followed by catch-up
+steps: the skipped steps are counted in `missed_steps` on the control block and
+the deadline moves forward. `missed_ticks` counts time-base periods the loop was
+too busy to observe, which with a timestep spanning several periods is not by
+itself a missed deadline.
 
 The model runs from that loop, never from the timer ISR: it allocates, may write
 telemetry, and its duration is a function of the user's block diagram, so running
@@ -105,15 +123,18 @@ unobservable until something links a `staticlib`. The example is also the
 template a generated application follows; everything in it a real application
 also needs is marked `TEMPLATE`.
 
-Six symbols have to be exported, and the link fails if one is missing:
+Seven symbols have to be exported, and the link fails if one is missing:
 
 ```sh
 nm -g libfsp_module.a | grep -E ' T (app_interface|pictorus_rt)'
 ```
 
 `pictorus_rt_bind` comes from this crate. `app_interface_{new,update,free}` come
-from Pictorus codegen for `LibType.STATIC`. `pictorus_rt_heap_init` and
-`pictorus_rt_build_id` are the hand-added delta, and the example shows both.
+from Pictorus codegen for `LibType.STATIC`. `pictorus_rt_heap_init`,
+`pictorus_rt_build_id` and `pictorus_rt_fundamental_timestep_us` are the
+hand-added delta, and the example shows all three. The model steps once per
+fundamental timestep, so the timestep the application reports has to be the one
+its model clock was built with.
 
 ## Known limitations
 

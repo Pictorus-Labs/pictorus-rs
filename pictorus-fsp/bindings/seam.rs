@@ -47,6 +47,8 @@ pub struct st_rm_pictorus_instance_ctrl {
     pub timer_clock_hz: u32,
     pub timer_period_counts: u32,
     pub timer_direction: timer_direction_t,
+    pub timestep_us: u64,
+    pub missed_steps: u32,
 }
 pub type rm_pictorus_instance_ctrl_t = st_rm_pictorus_instance_ctrl;
 #[repr(C)]
@@ -83,6 +85,9 @@ unsafe extern "C" {
 }
 unsafe extern "C" {
     pub fn pictorus_rt_build_id() -> *const core::ffi::c_char;
+}
+unsafe extern "C" {
+    pub fn pictorus_rt_fundamental_timestep_us() -> u64;
 }
 unsafe extern "C" {
     pub fn pictorus_rt_heap_init(p_base: *mut core::ffi::c_void, bytes: usize);
