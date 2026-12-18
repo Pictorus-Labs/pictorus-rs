@@ -31,6 +31,7 @@ HEADERS=(
   fsp_common_api.h
   r_adc_api.h
   r_dac_api.h
+  r_i2c_master_api.h
   r_ioport_api.h
   r_timer_api.h
   r_transfer_api.h

@@ -27,6 +27,7 @@ embedded-alloc = "0.5"
 [[example]]
 name = "fsp_module"
 crate-type = ["staticlib"]
+required-features = ["alloc"]
 
 [features]
 alloc = ["pictorus-blocks/alloc", "pictorus-internal/alloc"]

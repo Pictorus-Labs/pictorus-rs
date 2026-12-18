@@ -5,8 +5,8 @@ with `bindgen` from a curated subset of the FSP 6.6.0 interface headers in
 `vendor/`. This crate contains declarations only; the driver implementations
 built on top of it live in `pictorus-fsp`.
 
-Coverage is IOPORT (GPIO), timer (PWM), ADC and DAC. Other peripherals will be
-added later.
+Coverage is IOPORT (GPIO), timer (PWM), ADC, DAC and I2C master. Other
+peripherals will be added later.
 
 ## How FSP drivers are shaped
 
@@ -30,7 +30,8 @@ Each interface defines four types, named consistently. For IOPORT:
 
 **This crate binds the interface layer only.** Everything in
 `bindings/generated.rs` comes from `r_ioport_api.h`, `r_timer_api.h`,
-`r_adc_api.h` and `r_dac_api.h`.
+`r_adc_api.h`, `r_dac_api.h` and `r_i2c_master_api.h`, plus the
+`r_transfer_api.h` the last of those includes.
 
 ### Example: reading a GPIO pin
 
@@ -111,9 +112,10 @@ uses for a part with no ELC (RA0E3's `bsp_override.h` sets both). They stop
 `r_adc_api.h` including `r_elc_api.h` and defining `adc_info_t`, and the shim
 declares `adc_info_t` as an incomplete struct. The interface layer only ever
 passes it by pointer, so every signature still binds and no layout is claimed.
-`r_transfer_api.h` is vendored because `r_adc_api.h` includes it
-unconditionally, but its only use there was inside `adc_info_t`, so `build.rs`
-blocklists its items.
+`r_transfer_api.h` is vendored because `r_adc_api.h` and `r_i2c_master_api.h`
+include it unconditionally. Its types are bound because `i2c_master_cfg_t`
+holds `transfer_instance_t` pointers for DTC-driven transfers; nothing in
+`pictorus-fsp` drives the transfer interface itself.
 
 `shim/assert.h` is a stub for the one libc header `fsp_common_api.h` includes,
 which `-nostdlibinc` otherwise removes.

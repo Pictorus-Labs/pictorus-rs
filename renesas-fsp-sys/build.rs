@@ -49,11 +49,6 @@ const BLOCKLIST: &[&str] = &[
     "u?intmax_t",
     "wchar_t",
     "max_align_t",
-    // r_transfer_api.h, which r_adc_api.h includes unconditionally. Its only
-    // use in the ADC interface is inside adc_info_t, which shim/bsp_api.h makes
-    // opaque, so nothing bound here refers to the transfer interface.
-    "(st_|e_)?transfer_.*",
-    "TRANSFER_.*",
 ];
 
 #[derive(Debug)]
