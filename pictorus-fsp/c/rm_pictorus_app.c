@@ -229,14 +229,23 @@ static fsp_err_t rm_pictorus_update (rm_pictorus_ctrl_t * const p_api_ctrl, doub
  * Sleep until the time base ticks, or the instance is closed, then consume the
  * tick.
  *
- * PRIMASK is set around the check so that a tick landing between the check and
- * the WFI cannot be lost: with PRIMASK set, a pending interrupt still wakes WFI
- * but is not taken until PRIMASK is restored. BASEPRI, which FSP's critical
- * section may use instead, would not do -- an interrupt it masks does not wake
- * WFI at all.
+ * The flag check and the sleep run with interrupts globally disabled, so that a
+ * tick landing between the check and the WFI (Wait For Interrupt) instruction
+ * cannot be lost. On Cortex-M, an interrupt that becomes pending while
+ * interrupts are disabled this way still wakes the core from WFI; its handler
+ * just runs once interrupts are re-enabled. The global disable is the PRIMASK
+ * register, via __disable_irq(), and the caller's previous setting is restored
+ * afterwards.
  *
- * WFI enters Sleep, where the time base keeps running, as long as SBYCR.SSBY is
- * clear, its reset state. Software Standby would stop the timer.
+ * FSP_CRITICAL_SECTION_ENTER is not used here because a project can configure
+ * it to mask interrupts by priority (the BASEPRI register) instead of globally,
+ * and an interrupt masked by priority does not wake the core from WFI, so the
+ * loop would sleep through the tick.
+ *
+ * On RA parts, WFI enters Sleep mode, in which peripheral clocks and so the
+ * time-base timer keep running. That holds as long as nothing has selected the
+ * deeper Software Standby mode (the SSBY bit of the SBYCR register, clear at
+ * reset). That mode stops the timer, so no tick would ever wake the loop.
  */
 static void rm_pictorus_wait_for_tick (rm_pictorus_instance_ctrl_t * const p_ctrl)
 {

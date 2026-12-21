@@ -47,19 +47,20 @@ FSP calls into Rust; Rust never overrides FSP.
                                                  ─────▸ Rust: one model step
 ```
 
-`run()` steps the model once per fundamental timestep, the value the
-application crate returns from `pictorus_rt_fundamental_timestep_us()`. It keeps
-a deadline in measured time, sleeps (WFI) until the next time-base tick, and
-steps once the deadline has passed. The time-base period therefore sets the
-resolution of the pacing: each step lands on the first tick at or after its
-deadline, so steps jitter by up to one period, and a timestep that is not a
-whole number of periods is still exact on average. `open()` fails with
+`run()` steps the model once per fundamental timestep. The timestep is compiled
+into the application crate, which reports it through
+`pictorus_rt_fundamental_timestep_us()`. To pace the model, `run()` tracks when
+the next step is due. Between steps it sleeps until the next time-base tick,
+checks the measured time, and steps once the due time has passed. The time-base
+period therefore sets the resolution of the pacing: each step lands on the first
+tick at or after its due time, so steps jitter by up to one period, and a
+timestep that is not a whole number of periods is still exact on average. `open()` fails with
 `FSP_ERR_INVALID_RATE` if the timestep is shorter than one period, and
 `FSP_ERR_INVALID_ARGUMENT` if it is zero.
 
 A step that overruns by one or more whole timesteps is not followed by catch-up
 steps: the skipped steps are counted in `missed_steps` on the control block and
-the deadline moves forward. `missed_ticks` counts time-base periods the loop was
+the due time moves forward. `missed_ticks` counts time-base periods the loop was
 too busy to observe, which with a timestep spanning several periods is not by
 itself a missed deadline.
 
@@ -129,10 +130,11 @@ Seven symbols have to be exported, and the link fails if one is missing:
 nm -g libfsp_module.a | grep -E ' T (app_interface|pictorus_rt)'
 ```
 
-`pictorus_rt_bind` comes from this crate. `app_interface_{new,update,free}` come
-from Pictorus codegen for `LibType.STATIC`. `pictorus_rt_heap_init`,
-`pictorus_rt_build_id` and `pictorus_rt_fundamental_timestep_us` are the
-hand-added delta, and the example shows all three. The model steps once per
+`pictorus_rt_bind` comes from this crate. `app_interface_{new,update,free}` are
+Pictorus codegen's C interface for `LibType.STATIC`, the same on every platform.
+`pictorus_rt_heap_init`, `pictorus_rt_build_id` and
+`pictorus_rt_fundamental_timestep_us` are emitted only by the Renesas FSP
+template, and the example shows all three. The model steps once per
 fundamental timestep, so the timestep the application reports has to be the one
 its model clock was built with.
 
