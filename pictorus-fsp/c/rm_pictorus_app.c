@@ -57,6 +57,42 @@ const rm_pictorus_api_t g_rm_pictorus_on_rm_pictorus =
  *********************************************************************************************************************/
 
 /*
+ * Time-base periods completed since open().
+ *
+ * elapsed_periods is 64-bit and the core is 32-bit, so a plain read is two
+ * loads and the callback can land between them. Use critical section to
+ * guard against an ISR occuring between reads.
+ */
+static uint64_t rm_pictorus_elapsed_periods (rm_pictorus_instance_ctrl_t * const p_ctrl)
+{
+    FSP_CRITICAL_SECTION_DEFINE;
+
+    uint64_t periods;
+    FSP_CRITICAL_SECTION_ENTER;
+    periods = p_ctrl->elapsed_periods;
+    FSP_CRITICAL_SECTION_EXIT;
+
+    return periods;
+}
+
+/*
+ * When the latest time-base tick fired, in whole microseconds since open(),
+ * rounded down.
+ *
+ * Exact, because it is computed from the period count the callback maintains
+ * rather than from a counter read. Split into whole seconds and a remainder so
+ * that nothing multiplied by 10^6 can overflow: the remainder is below the
+ * clock rate, which fits in 32 bits.
+ */
+static uint64_t rm_pictorus_tick_time_us (rm_pictorus_instance_ctrl_t * const p_ctrl)
+{
+    uint64_t const counts = rm_pictorus_elapsed_periods(p_ctrl) * (uint64_t) p_ctrl->timer_period_counts;
+    uint64_t const hz     = p_ctrl->timer_clock_hz;
+
+    return ((counts / hz) * 1000000ULL) + (((counts % hz) * 1000000ULL) / hz);
+}
+
+/*
  * Elapsed seconds since open(), from the general purpose timer timer.
  */
 static double rm_pictorus_time_seconds (rm_pictorus_instance_ctrl_t * const p_ctrl)
@@ -64,15 +100,7 @@ static double rm_pictorus_time_seconds (rm_pictorus_instance_ctrl_t * const p_ct
     timer_instance_t const * p_timer = p_ctrl->p_cfg->p_bindings->p_time_base;
     timer_status_t           status  = {0};
 
-    /* elapsed_periods is 64-bit and the core is 32-bit, so a plain read is two
-     * loads and the callback can land between them. Use critical section to 
-     * guard against an ISR occuring between reads. */
-    FSP_CRITICAL_SECTION_DEFINE;
-
-    uint64_t periods;
-    FSP_CRITICAL_SECTION_ENTER;
-    periods = p_ctrl->elapsed_periods;
-    FSP_CRITICAL_SECTION_EXIT;
+    uint64_t periods = rm_pictorus_elapsed_periods(p_ctrl);
 
     for (uint32_t attempt = 0; attempt < 2U; attempt++)
     {
@@ -82,10 +110,7 @@ static double rm_pictorus_time_seconds (rm_pictorus_instance_ctrl_t * const p_ct
             break;
         }
 
-        uint64_t recheck;
-        FSP_CRITICAL_SECTION_ENTER;
-        recheck = p_ctrl->elapsed_periods;
-        FSP_CRITICAL_SECTION_EXIT;
+        uint64_t const recheck = rm_pictorus_elapsed_periods(p_ctrl);
 
         if (recheck == periods)
         {
@@ -182,9 +207,12 @@ static fsp_err_t rm_pictorus_open (rm_pictorus_ctrl_t * const p_api_ctrl, rm_pic
     p_ctrl->timer_period_counts = info.period_counts;
     p_ctrl->timer_direction     = info.count_direction;
 
-    /* run() only looks at the clock when a tick wakes it, so it cannot meter a
-     * timestep shorter than one time-base period. The period is rounded up to
-     * whole microseconds, which for an integer timestep is the same test as
+    /* run() only decides whether to step when a tick wakes it, so it cannot
+     * meter a timestep shorter than one time-base period. A timestep of at
+     * least one period also means a step is never more than a timestep late
+     * merely from waiting for the next tick, so run() counts a step as missed
+     * only when the loop really fell behind. The period is rounded up to whole
+     * microseconds, which for an integer timestep is the same test as
      * timestep < period_counts / clock_hz without the overflow of
      * multiplying the timestep out. */
     uint64_t const period_us =
@@ -271,9 +299,22 @@ static void rm_pictorus_wait_for_tick (rm_pictorus_instance_ctrl_t * const p_ctr
 /*
  * Step the model once per fundamental timestep until closed.
  *
- * Scheduled by deadline against measured time rather than by counting ticks,
- * so a timestep that is not a whole number of time-base periods still averages
- * out exactly; each step lands on the first tick at or after its deadline.
+ * Each step has a due time, and the next is one timestep after it, so a
+ * timestep that is not a whole number of time-base periods still averages out
+ * exactly; each step lands on the first tick at or after its due time.
+ *
+ * Whether a step is due is decided from when the latest tick fired, not from
+ * reading the timer after waking. A timer read includes however long the core
+ * took to wake, which varies, and when a due time sits close to a tick that
+ * variation puts alternate ticks either side of it: every other tick finds
+ * nothing due, the one after finds the step a whole timestep late, and the
+ * model runs at half rate. The tick's own time has no such variation.
+ *
+ * Due times are kept in whole microseconds, as is the tick time. Doing the
+ * comparison in floating point would let a tick that falls exactly on a due
+ * time round to just before it and wait a whole period.
+ *
+ * The model is still given the measured time, from a timer read.
  */
 static fsp_err_t rm_pictorus_run (rm_pictorus_ctrl_t * const p_api_ctrl)
 {
@@ -284,26 +325,27 @@ static fsp_err_t rm_pictorus_run (rm_pictorus_ctrl_t * const p_api_ctrl)
 
     uint64_t const timestep_us = p_ctrl->timestep_us;
 
-    /* The first step runs immediately; later deadlines follow from it. */
-    uint64_t deadline_us = (uint64_t) (rm_pictorus_time_seconds(p_ctrl) * 1e6);
+    /* The first step runs immediately. Its due time is the latest tick rather
+     * than the moment run() was entered, so that later due times line up with
+     * ticks whenever the timestep is a whole number of periods. */
+    uint64_t due_us = rm_pictorus_tick_time_us(p_ctrl);
 
     while (RM_PICTORUS_OPEN == p_ctrl->open)
     {
-        double const   now_s  = rm_pictorus_time_seconds(p_ctrl);
-        uint64_t const now_us = (uint64_t) (now_s * 1e6);
+        uint64_t const tick_us = rm_pictorus_tick_time_us(p_ctrl);
 
-        if (now_us >= deadline_us)
+        if (tick_us >= due_us)
         {
             /* Late by one or more whole timesteps: those steps are dropped
              * rather than run back to back, which would only extend the
              * overrun. This step stands in for the latest of them. */
-            uint64_t const skipped = (now_us - deadline_us) / timestep_us;
+            uint64_t const skipped = (tick_us - due_us) / timestep_us;
             p_ctrl->missed_steps += (uint32_t) skipped;
-            deadline_us          += skipped * timestep_us;
+            due_us               += skipped * timestep_us;
 
-            app_interface_update(p_ctrl->p_app, now_s);
+            app_interface_update(p_ctrl->p_app, rm_pictorus_time_seconds(p_ctrl));
 
-            deadline_us += timestep_us;
+            due_us += timestep_us;
         }
 
         rm_pictorus_wait_for_tick(p_ctrl);

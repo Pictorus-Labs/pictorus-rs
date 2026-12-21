@@ -20,6 +20,8 @@ src/pwm_protocol.rs      FspPwm
 src/adc_protocol.rs      FspAdcUnit, FspAdcChannel
 src/dac_protocol.rs      FspDac
 examples/fsp_module.rs   staticlib — the only linkable build shape
+tests/c_shim.rs          builds the C shim for the host and runs tests/c/
+tests/c/                 the shim's run loop against a simulated time base
 ```
 
 ## Direction of control
@@ -51,7 +53,9 @@ FSP calls into Rust; Rust never overrides FSP.
 into the application crate, which reports it through
 `pictorus_rt_fundamental_timestep_us()`. To pace the model, `run()` tracks when
 the next step is due. Between steps it sleeps until the next time-base tick,
-checks the measured time, and steps once the due time has passed. The time-base
+checks when that tick fired, and steps once the due time has passed. Using the
+tick's own time keeps the decision free of how long the core took to wake; the
+model is still given the measured time. The time-base
 period therefore sets the resolution of the pacing: each step lands on the first
 tick at or after its due time, so steps jitter by up to one period, and a
 timestep that is not a whole number of periods is still exact on average. `open()` fails with
@@ -111,7 +115,7 @@ rather than insert, and refresh the snapshot in the same commit.
 ## Building, and what a build proves
 
 ```sh
-cargo test -p pictorus-fsp --all-features        # host: conversions, seam snapshot
+cargo test -p pictorus-fsp --all-features        # host: conversions, seam snapshot, C shim
 cargo clippy -p pictorus-fsp --all-features --target thumbv8m.main-none-eabihf
 cargo build -p pictorus-fsp --example fsp_module --release --all-features \
     --target thumbv8m.main-none-eabihf
