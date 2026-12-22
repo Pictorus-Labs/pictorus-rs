@@ -15,7 +15,8 @@ use core::sync::atomic::{AtomicPtr, Ordering};
 ///
 /// Public so that the generated application crate can define the entry points
 /// the shim calls -- `app_interface_*`, `pictorus_rt_heap_init`,
-/// `pictorus_rt_build_id` and the `g_pictorus_app_on_pictorus_app` vtable --
+/// `pictorus_rt_build_id`, `pictorus_rt_fundamental_timestep_us` and the
+/// `g_pictorus_app_on_pictorus_app` vtable --
 /// against the same declarations the shim was compiled from.
 #[allow(non_upper_case_globals)]
 #[allow(non_camel_case_types)]

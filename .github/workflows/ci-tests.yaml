@@ -111,7 +111,11 @@ jobs:
       - name: Add target
         run: rustup target add ${{ matrix.target }}
       - name: Add Linker
-        run: sudo apt-get install -y gcc-${{ matrix.linker }}
+        # The runner image's package index goes stale; installing from it
+        # requests versions the mirrors have since dropped.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-${{ matrix.linker }}
         if: ${{ matrix.linker }}
       - name: Set linker
         run: |

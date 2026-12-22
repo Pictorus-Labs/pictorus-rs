@@ -68,9 +68,13 @@ impl pictorus_traits::ModelClock for TickClock {
     }
 
     fn fundamental_timestep(&self) -> core::time::Duration {
-        core::time::Duration::from_millis(1)
+        FUNDAMENTAL_TIMESTEP
     }
 }
+
+/// TEMPLATE: the model's fundamental timestep. A generated application has
+/// this from codegen, as the timestep it passes to `RuntimeModelClock::new`.
+const FUNDAMENTAL_TIMESTEP: core::time::Duration = core::time::Duration::from_millis(1);
 
 /// Stands in for the generated `AppInterface`. A real one owns the model's
 /// `Application`, its parameters and a `pictorus_internal::RuntimeContext`.
@@ -172,6 +176,12 @@ pub unsafe extern "C" fn pictorus_rt_heap_init(base: *mut core::ffi::c_void, byt
 #[unsafe(no_mangle)]
 pub extern "C" fn pictorus_rt_build_id() -> *const core::ffi::c_char {
     c"fsp_module example".as_ptr()
+}
+
+/// TEMPLATE: the shim steps the model once per this many microseconds.
+#[unsafe(no_mangle)]
+pub extern "C" fn pictorus_rt_fundamental_timestep_us() -> u64 {
+    FUNDAMENTAL_TIMESTEP.as_micros() as u64
 }
 
 extern crate alloc;

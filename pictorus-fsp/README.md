@@ -23,6 +23,8 @@ src/i2c_protocol.rs      FspI2c
 src/sync.rs              EventFlag: waiting on an FSP callback with a timeout
 src/buffer.rs            TransferBuffer: memory an in-flight transfer can use
 examples/fsp_module.rs   staticlib — the only linkable build shape
+tests/c_shim.rs          builds the C shim for the host and runs tests/c/
+tests/c/                 the shim's run loop against a simulated time base
 ```
 
 ## Direction of control
@@ -37,6 +39,7 @@ FSP calls into Rust; Rust never overrides FSP.
                               │
                               ▼
               rm_pictorus_app.c :: open()
+                 ├─ pictorus_rt_fundamental_timestep_us()  ─▸ Rust: application crate
                  ├─ opens the time-base timer, reads its clock
                  ├─ pictorus_rt_heap_init(...)   ─────▸ Rust: application crate
                  ├─ pictorus_rt_bind(&bindings)  ─────▸ Rust: src/app.rs
@@ -44,9 +47,29 @@ FSP calls into Rust; Rust never overrides FSP.
                               │                          via Peripherals::take()
                               ▼
               rm_pictorus_app.c :: run()
-                 └─ per tick: app_interface_update(app, measured_seconds)
+                 └─ once per fundamental timestep:
+                      app_interface_update(app, measured_seconds)
                                                  ─────▸ Rust: one model step
 ```
+
+`run()` steps the model once per fundamental timestep. The timestep is compiled
+into the application crate, which reports it through
+`pictorus_rt_fundamental_timestep_us()`. To pace the model, `run()` tracks when
+the next step is due. Between steps it sleeps until the next time-base tick,
+checks when that tick fired, and steps once the due time has passed. Using the
+tick's own time keeps the decision free of how long the core took to wake; the
+model is still given the measured time. The time-base
+period therefore sets the resolution of the pacing: each step lands on the first
+tick at or after its due time, so steps jitter by up to one period, and a
+timestep that is not a whole number of periods is still exact on average. `open()` fails with
+`FSP_ERR_INVALID_RATE` if the timestep is shorter than one period, and
+`FSP_ERR_INVALID_ARGUMENT` if it is zero.
+
+A step that overruns by one or more whole timesteps is not followed by catch-up
+steps: the skipped steps are counted in `missed_steps` on the control block and
+the due time moves forward. `missed_ticks` counts time-base periods the loop was
+too busy to observe, which with a timestep spanning several periods is not by
+itself a missed deadline.
 
 The model runs from that loop, never from the timer ISR: it allocates, may write
 telemetry, and its duration is a function of the user's block diagram, so running
@@ -96,7 +119,7 @@ rather than insert, and refresh the snapshot in the same commit.
 ## Building, and what a build proves
 
 ```sh
-cargo test -p pictorus-fsp --all-features        # host: conversions, seam snapshot
+cargo test -p pictorus-fsp --all-features        # host: conversions, seam snapshot, C shim
 cargo clippy -p pictorus-fsp --all-features --target thumbv8m.main-none-eabihf
 cargo build -p pictorus-fsp --example fsp_module --release --all-features \
     --target thumbv8m.main-none-eabihf
@@ -109,15 +132,19 @@ unobservable until something links a `staticlib`. The example is also the
 template a generated application follows; everything in it a real application
 also needs is marked `TEMPLATE`.
 
-Six symbols have to be exported, and the link fails if one is missing:
+Seven symbols have to be exported, and the link fails if one is missing:
 
 ```sh
 nm -g libfsp_module.a | grep -E ' T (app_interface|pictorus_rt)'
 ```
 
-`pictorus_rt_bind` comes from this crate. `app_interface_{new,update,free}` come
-from Pictorus codegen for `LibType.STATIC`. `pictorus_rt_heap_init` and
-`pictorus_rt_build_id` are the hand-added delta, and the example shows both.
+`pictorus_rt_bind` comes from this crate. `app_interface_{new,update,free}` are
+Pictorus codegen's C interface for `LibType.STATIC`, the same on every platform.
+`pictorus_rt_heap_init`, `pictorus_rt_build_id` and
+`pictorus_rt_fundamental_timestep_us` are emitted only by the Renesas FSP
+template, and the example shows all three. The model steps once per
+fundamental timestep, so the timestep the application reports has to be the one
+its model clock was built with.
 
 ## Known limitations
 
