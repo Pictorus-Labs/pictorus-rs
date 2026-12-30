@@ -293,6 +293,13 @@ static void rm_pictorus_wait_for_tick (rm_pictorus_instance_ctrl_t * const p_ctr
 
         __WFI();
         __set_PRIMASK(primask);
+        /* Unmasking does not by itself guarantee that a pending interrupt is
+         * taken before the next instruction, and the loop masks again almost
+         * immediately. This adds a barrier ensuring that any pending interrupt
+         * is taken before continuing. Without the barrier the time-base interrupt
+         * can stay pending forever: WFI keeps returning at once and the callback
+         * never runs. */
+        __ISB();
     }
 }
 
